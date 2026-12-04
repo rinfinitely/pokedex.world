@@ -241,11 +241,13 @@ window.PDX_SB = sb;   // shared with extras.js (same logged-in session)
 let me = null, profile = null, channel = null, mode = 'login', tsId = null, tsToken = '';
 let bannedWordsCache = []; // lowercased phrases from banned_words
 async function refreshBannedWords() {
+  // exported for admin word list UI
   try {
     const { data } = await sb.from('banned_words').select('word').limit(500);
     bannedWordsCache = (data || []).map(r => String(r.word || '').toLowerCase()).filter(Boolean);
   } catch {}
 }
+window.refreshBannedWords = refreshBannedWords;
 function messageHasBlockedWord(text) {
   const t = String(text || '').toLowerCase();
   if (!t || !bannedWordsCache.length) return null;
@@ -793,7 +795,13 @@ function setWho() {
   const w = $('#chatWho'); if (!w || !profile) return;
   const nmEl = mk('span', 'chatwho-name', profile.username); const mc = userColor.get(me.id); if (mc) nmEl.style.color = safeColor(mc);
   nmEl.title = 'Open your profile'; nmEl.style.cursor = 'pointer';
-  nmEl.onclick = e => { e.preventDefault(); e.stopPropagation(); if (window.PDX_OPEN_PROFILE) window.PDX_OPEN_PROFILE(profile.username); else if (typeof openProfile === 'function') openProfile(profile.username); };
+  nmEl.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    const uname = profile.username;
+    if (window.PDX_OPEN_PROFILE) window.PDX_OPEN_PROFILE(uname);
+    else if (typeof openProfile === 'function') openProfile(uname);
+    else { try { location.href = '/u/' + encodeURIComponent(uname); } catch {} }
+  };
   w.replaceChildren(nmEl);
   const tag = userClan.get(me && me.id);
   if (tag) { const s = mk('span', 'cclan', ' [' + tag + ']'); s.style.color = safeColor(clans.get(tag)); w.append(s); }
@@ -806,7 +814,11 @@ function paintCachedWho() {
     const j = JSON.parse(store.get('pokedexChat.whoJson') || 'null'); if (!j || !j.n) return;
     const nm = mk('span', 'chatwho-name', j.n); if (j.c) nm.style.color = j.c;
     nm.title = 'Open your profile'; nm.style.cursor = 'pointer';
-    nm.onclick = e => { e.preventDefault(); e.stopPropagation(); if (window.PDX_OPEN_PROFILE) window.PDX_OPEN_PROFILE(j.n); };
+    nm.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (window.PDX_OPEN_PROFILE) window.PDX_OPEN_PROFILE(j.n);
+      else { try { location.href = '/u/' + encodeURIComponent(j.n); } catch {} }
+    };
     w.replaceChildren(nm);
     const ci = $('#cColor'); if (ci && j.c) ci.value = j.c;   // the picker swatch too, so it doesn't flash the default colour
     if (j.t) { const s = mk('span', 'cclan', ' [' + j.t + ']'); s.style.color = j.tc; w.append(s); }

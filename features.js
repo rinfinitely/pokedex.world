@@ -769,10 +769,23 @@ async function modAction(b) {
     if (act === 'wipemsgs') { if (!isAdmin()) return toast('Admins only.'); if (!confirm(`Delete ALL of ${name}'s chat messages? This can’t be undone.`)) return; const { data, error } = await sb().from('messages').delete().eq('user_id', d.uid).select('id'); if (error) return toast(error.message); return done(`Deleted ${(data || []).length} messages.`, 'delete all messages', `${(data || []).length} from ${name}`); }
     if (act === 'delcard') { if (!isAdmin()) return toast('Admins only.'); if (!confirm(`Remove ${name}'s trainer card (and leaderboard spot)?`)) return; const { error } = await sb().from('trainer_cards').delete().eq('user_id', d.uid); if (error) return toast(error.message); return done('Trainer card removed.', 'remove card', name); }
     if (act === 'delcode') { if (!isAdmin()) return toast('Admins only.'); if (!confirm(`Remove ${name}'s friend code?`)) return; const { error } = await sb().from('friend_codes').delete().eq('user_id', d.uid); if (error) return toast(error.message); return done('Friend code removed.', 'remove friend code', name); }
-    if (act === 'worddel') { const { error } = await sb().from('banned_words').delete().eq('id', d.id); if (error) return toast(error.message); loadWords(); return void logMod('unblock word', name); }
+    if (act === 'worddel') {
+      const wid = d.id;
+      let { error } = await sb().from('banned_words').delete().eq('id', wid);
+      if (error) {
+        // fallback: delete by word text if id mismatch
+        const r2 = await sb().from('banned_words').delete().eq('word', name);
+        error = r2.error;
+      }
+      if (error) return toast(error.message || 'Could not remove word (check RLS policies allow DELETE on banned_words for admins)');
+      loadWords();
+      // also refresh chat cache if available
+      try { if (window.refreshBannedWords) window.refreshBannedWords(); } catch {}
+      return void logMod('unblock word', name);
+    }
   } finally { b.disabled = false; }
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#insightsView [data-mod]'); if (b) modAction(b); if (e.target.id === 'fmReload') { loadReports(); loadMutes(); loadLog(); } });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#insightsView [data-mod], #adminView [data-mod], .admInsights [data-mod], #insBody [data-mod]'); if (b) modAction(b); if (e.target.id === 'fmReload') { loadReports(); loadMutes(); loadLog(); } });
 document.addEventListener('submit', async e => {
   const f = e.target;
   if (f.id === 'fmLookup') { e.preventDefault(); lookupUser(f.u.value.trim()); }
